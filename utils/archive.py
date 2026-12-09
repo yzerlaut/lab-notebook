@@ -17,6 +17,15 @@ ARCHIVE = os.path.join(ROOT, '_archives')
 IGNORE = shutil.ignore_patterns('__pycache__', '*.pyc',
                                 '.ipynb_checkpoints', '.DS_Store')
 
+# only code gets committed/pushed: data and figures stay local (in _archives/)
+CODE_EXTENSIONS = {'.py', '.sh', '.bash', '.zsh',
+                   '.m', '.jl', '.r', '.c', '.cpp', '.h',
+                   '.js', '.ts',
+                   '.toml', '.yaml', '.yml', '.cfg'}
+
+def is_code(path):
+    return os.path.splitext(path)[1].lower() in CODE_EXTENSIONS
+
 def get_archive_folder_and_timestamp():
 
     timestamp = \
@@ -34,6 +43,11 @@ def get_archive_folder_and_timestamp():
 
 
 def commit_and_push(paths, message):
+
+    paths = [p for p in paths if is_code(p)]
+    if len(paths)==0:
+        print('  [--] no code file to commit: kept local only')
+        return
 
     # commit *only* the archived paths: anything else already staged
     # stays staged (index.commit would sweep the whole index in)
@@ -92,7 +106,9 @@ def archive_folder(args, test=False):
         files = [os.path.join(root, f)\
                     for root, _, fs in os.walk(target) for f in fs]
         for f in sorted(files):
-            print('            - %s' % os.path.relpath(f, target))
+            print('            %s %s' % ('+' if is_code(f) else '-',
+                                         os.path.relpath(f, target)))
+        print('          (+ : committed and pushed, - : kept local only)')
         commit_and_push(files, 'add '+foldername)
 
 
