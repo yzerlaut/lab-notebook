@@ -10,5 +10,5 @@
 
 ## Figures for the lab notes
 
-- The lab notes (OneDrive-ICM/Lab-Notebook, Obsidian) are read in dark mode: plots with axes/labels destined for them use white annotations on black (matplotlib `dark_background`).
+- The lab notes (~/Documents/Notebook, Obsidian) are read in dark mode: plots with axes/labels destined for them use white annotations on black (matplotlib `dark_background`).
 - This applies to plots, not image-strip figures (e.g. `rank-*.png`): don't restyle those unless asked.
