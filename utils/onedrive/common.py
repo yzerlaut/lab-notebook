@@ -2,8 +2,7 @@
 Shared settings and helpers for the OneDrive scripts (sync.py, delete.py).
 
 All the scripts go through rclone (https://rclone.org/install/) with a
-OneDrive remote, set up once with:
-    rclone config   (n -> name "onedrive" -> Microsoft OneDrive)
+OneDrive remote, set up once with `rclone config` (see README.md).
 """
 
 import shutil
@@ -11,10 +10,20 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-SRC = Path.home() / "Documents" / "Lab-Notebook"
 REMOTE = "onedrive"                  # rclone remote name
-DEST = "Lab-Notebook"                # folder on the OneDrive side
-TRASH = ".sync-trash"                # in DEST, for removed files and folders
+
+# The local folders mirrored on OneDrive:
+#   folder at the root of the OneDrive -> (local folder, mode)
+# mode "sync": exact mirror, files deleted here are removed from OneDrive
+#              (moved to the trash folder)
+# mode "copy": upload new and changed files, never remove anything on
+#              OneDrive (for folders only partly present here)
+MIRRORS = {
+    "Notebook": (Path.home() / "Documents" / "Notebook", "sync"),
+    "DATA": (Path.home() / "DATA", "copy"),
+}
+
+TRASH = ".sync-trash"                # in each mirror, for removed files and folders
 
 TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
 
@@ -34,15 +43,10 @@ def check_rclone(script, remote):
                      f"(found: {' '.join(remotes) or 'none'}), run: rclone config")
 
 
-def remote_root(remote, dest):
-    """'onedrive:Lab-Notebook'"""
-    return f"{remote}:{dest}"
-
-
 def clean_relpath(path):
     """
-    Normalise a path relative to the OneDrive Lab-Notebook ('a/./b/' -> 'a/b').
-    Returns None for an empty path or one that leaves the Lab-Notebook.
+    Normalise a relative path ('a/./b/' -> 'a/b').
+    Returns None for an empty path or one that goes up ('..') past its start.
     """
     parts = []
     for part in PurePosixPath(path.replace("\\", "/")).parts:
@@ -57,10 +61,20 @@ def clean_relpath(path):
     return "/".join(parts) or None
 
 
+def split_target(script, target):
+    """'Notebook/Grants/x' -> ('Notebook', 'Grants/x'); 'DATA' -> ('DATA', None)."""
+    rel = clean_relpath(target)
+    if rel is None:
+        fail(script, f"invalid path '{target}'")
+    mirror, _, rest = rel.partition("/")
+    if mirror not in MIRRORS:
+        fail(script, f"'{target}' does not start with a mirrored folder "
+                     f"({', '.join(MIRRORS)})")
+    return mirror, rest or None
+
+
 def add_common_args(parser):
     parser.add_argument("-n", "--dry-run", action="store_true",
                         help="show what would be done")
     parser.add_argument("--remote", default=REMOTE,
                         help=f"rclone remote name (default: {REMOTE})")
-    parser.add_argument("--dest", default=DEST,
-                        help=f"folder on OneDrive (default: {DEST})")
