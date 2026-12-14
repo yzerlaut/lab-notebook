@@ -1,5 +1,5 @@
 """
-Shared settings and helpers for the OneDrive scripts (sync.py, delete.py).
+Shared settings and helpers for the OneDrive scripts (push.py, pull.py, delete.py).
 
 All the scripts go through rclone (https://rclone.org/install/) with a
 OneDrive remote, set up once with `rclone config` (see README.md).
@@ -22,6 +22,13 @@ MIRRORS = {
     "Notebook": (Path.home() / "Documents" / "Notebook", "sync"),
     "DATA": (Path.home() / "DATA", "copy"),
 }
+
+# skipped in both directions (git material, system files)
+EXCLUDES = [
+    ".git/**", ".gitignore", ".gitmodules", ".github/**",
+    ".DS_Store", "._*", "Thumbs.db", "desktop.ini",
+    "__pycache__/**", ".ipynb_checkpoints/**", "~$*",
+]
 
 TRASH = ".sync-trash"                # in each mirror, for removed files and folders
 

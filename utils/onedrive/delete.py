@@ -11,12 +11,12 @@ OneDrive delete: remove folder(s) from a mirrored OneDrive folder (via rclone)
 Paths start with a mirrored folder (Notebook, DATA: see MIRRORS in common.py).
 By default, a folder is not erased but moved to
 OneDrive:<mirror>/.sync-trash/<date_time>/<path>/, the same place where
-sync.py puts the files deleted locally. With --permanent it is purged (it
+push.py puts the files deleted locally. With --permanent it is purged (it
 then only remains in the OneDrive recycle bin, for the retention time set by
 the institution).
 
 Only removes things on OneDrive: the local folder is not touched, so delete
-it there too, or the next sync.py will upload it again.
+it there too, or the next push.py will upload it again.
 """
 
 import argparse

@@ -16,7 +16,8 @@ The table is `MIRRORS` in `common.py`: add a line there to mirror another folder
 
 | script      | what it does                                                        |
 |-------------|---------------------------------------------------------------------|
-| `sync.py`   | push the local folders to OneDrive                                  |
+| `push.py`   | push the local folders to OneDrive                                  |
+| `pull.py`   | pull OneDrive folders here (e.g. folders added by others)           |
 | `delete.py` | delete folder(s) on OneDrive (to a trash folder by default)         |
 | `common.py` | shared settings (mirrored folders, rclone remote) and helpers       |
 
@@ -45,13 +46,13 @@ Check the connection:
 rclone lsd onedrive:       # lists the folders at the root of the OneDrive
 ```
 
-## Sync
+## Push
 
 ```
-python utils/onedrive/sync.py -n                          # dry run (show what would be done)
-python utils/onedrive/sync.py                             # sync every mirrored folder
-python utils/onedrive/sync.py Notebook                    # only the Notebook
-python utils/onedrive/sync.py Notebook/Grants DATA/Sally  # only these subfolders
+python utils/onedrive/push.py -n                          # dry run (show what would be done)
+python utils/onedrive/push.py                             # push every mirrored folder
+python utils/onedrive/push.py Notebook                    # only the Notebook
+python utils/onedrive/push.py Notebook/Grants DATA/Sally  # only these subfolders
 ```
 
 - each subfolder of a local folder goes to the subfolder of the same name on OneDrive
@@ -64,6 +65,24 @@ python utils/onedrive/sync.py Notebook/Grants DATA/Sally  # only these subfolder
   OneDrive (or is empty here) is left as it is
 - not synced: hidden folders (`.obsidian`, `.git`, ...) and files at the top level of
   the local folder; git material and system files (`.DS_Store`, ...) are skipped everywhere
+
+## Pull
+
+```
+python utils/onedrive/pull.py -n                             # dry run (show what would be done)
+python utils/onedrive/pull.py                                # update the subfolders present here
+python utils/onedrive/pull.py DATA/physion_Demo-Datasets     # this folder, all it has on OneDrive
+python utils/onedrive/pull.py Notebook                       # every subfolder of the Notebook
+```
+
+- no target: each subfolder that exists here (`~/DATA/Sally`) gets what is new or changed
+  inside it on OneDrive; subfolders that exist only on OneDrive are not downloaded
+  (`DATA` is only partly present on each machine): name them to get them
+- one-way (OneDrive -> here): a file that is newer here is never overwritten
+- nothing is ever deleted here, whatever the mode; files overwritten here are kept in
+  `<local folder>/.sync-trash/<date_time>/` (e.g. `~/DATA/.sync-trash/`)
+- not pulled: hidden folders at the top level of the OneDrive folder (`.sync-trash`, ...);
+  git material and system files are skipped everywhere
 
 ## Delete
 
@@ -78,7 +97,7 @@ python utils/onedrive/delete.py Notebook/.sync-trash --permanent    # empty a tr
 - shows the size of each folder and asks for confirmation first (`-y` to skip)
 - by default the folder is moved to `<folder>/.sync-trash/<date_time>/<path>/`;
   with `--permanent` it is purged (it then only remains in the OneDrive recycle bin)
-- only acts on OneDrive: also delete the local folder, or the next `sync.py` uploads it again
+- only acts on OneDrive: also delete the local folder, or the next `push.py` uploads it again
 - a whole mirrored folder (`Notebook`, `DATA`) cannot be deleted
 
-Both scripts accept `--remote <rclone remote>` (default `onedrive`, set in `common.py`).
+All scripts accept `--remote <rclone remote>` (default `onedrive`, set in `common.py`).

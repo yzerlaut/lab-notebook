@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-OneDrive sync: local folders  ->  OneDrive (via rclone)
+OneDrive push: local folders  ->  OneDrive (via rclone)
 
-    python sync.py                          sync every mirrored folder
-    python sync.py Notebook                 only the Notebook
-    python sync.py Notebook/Grants DATA/Sally   only these subfolders
-    python sync.py -n                       dry run (show what would be done)
+    python push.py                          push every mirrored folder
+    python push.py Notebook                 only the Notebook
+    python push.py Notebook/Grants DATA/Sally   only these subfolders
+    python push.py -n                       dry run (show what would be done)
 
 The mirrored folders are listed in common.py (MIRRORS):
     ~/Documents/Notebook  ->  OneDrive:Notebook   (mode "sync")
@@ -13,7 +13,7 @@ The mirrored folders are listed in common.py (MIRRORS):
 Each subfolder of a local folder goes to the subfolder of the same name on
 OneDrive, without the OneDrive app:
   - one-way (here -> OneDrive); a file that is newer on OneDrive is never
-    overwritten (rclone --update)
+    overwritten (rclone --update); pull.py goes the other way
   - mode "sync": files deleted here are removed from OneDrive, but moved to
     OneDrive:<folder>/.sync-trash/<date_time>/<subfolder>/
     mode "copy": nothing is ever removed from OneDrive
@@ -27,16 +27,10 @@ import argparse
 import datetime
 import subprocess
 
-from common import (MIRRORS, TRASH, TIMESTAMP_FORMAT, add_common_args,
-                    check_rclone, fail, split_target)
+from common import (EXCLUDES, MIRRORS, TRASH, TIMESTAMP_FORMAT,
+                    add_common_args, check_rclone, fail, split_target)
 
-SCRIPT = "onedrive sync"
-
-EXCLUDES = [
-    ".git/**", ".gitignore", ".gitmodules", ".github/**",
-    ".DS_Store", "._*", "Thumbs.db", "desktop.ini",
-    "__pycache__/**", ".ipynb_checkpoints/**", "~$*",
-]
+SCRIPT = "onedrive push"
 
 
 def jobs_from_targets(targets):
@@ -62,7 +56,7 @@ def jobs_from_targets(targets):
     return jobs
 
 
-def sync_folder(remote, mirror, folder, stamp, dry_run):
+def push_folder(remote, mirror, folder, stamp, dry_run):
     """Mirror or copy one local folder to OneDrive. Returns True on success."""
     src, mode = MIRRORS[mirror]
     rel = folder.relative_to(src).as_posix()
@@ -85,7 +79,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Mirror local folders to OneDrive (see MIRRORS in common.py).")
     parser.add_argument("targets", nargs="*",
-                        help="what to sync: a mirrored folder (Notebook, DATA) or "
+                        help="what to push: a mirrored folder (Notebook, DATA) or "
                              "one of its subfolders (Notebook/Grants); default: all")
     add_common_args(parser)
     args = parser.parse_args()
@@ -95,7 +89,7 @@ def main():
     stamp = datetime.datetime.now().strftime(TIMESTAMP_FORMAT)
 
     failed = [str(folder) for mirror, folder in jobs
-              if not sync_folder(args.remote, mirror, folder, stamp, args.dry_run)]
+              if not push_folder(args.remote, mirror, folder, stamp, args.dry_run)]
 
     print()
     if failed:

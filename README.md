@@ -120,7 +120,8 @@ python archive.py _archives/2025/10-October/07-Tuesday-09.09.59-Medicine-Program
 `Lab-Notebook` folder on OneDrive and to delete folders there, without the OneDrive
 app (via [rclone](https://rclone.org)):
 ```
-python utils/onedrive/sync.py -n                   # dry run, then without -n
+python utils/onedrive/push.py -n                   # dry run, then without -n
+python utils/onedrive/pull.py DATA/physion_Demo-Datasets   # get a folder from OneDrive
 python utils/onedrive/delete.py Projects/old-stuff
 ```
 See [utils/onedrive/README.md](utils/onedrive/README.md) for the setup and all options.
