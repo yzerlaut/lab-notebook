@@ -24,7 +24,7 @@ from physion.analysis.episodes.build import EpisodeData
 modalities = ['LFP', 'spikes', 'MUA']
 for i, f in enumerate(dataset['files']):
     data = physion.analysis.read_NWB.Data(f)
-    data.build_modalities(modalities)
+    data.build(modalities)
     for p in data.protocols:
         ep = EpisodeData(data, quantities=['LFP'],
                         protocol_name=p) 
