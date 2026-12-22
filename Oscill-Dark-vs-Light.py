@@ -5,6 +5,7 @@ sys.path += ['physion/src']
 import physion
 
 # %%
+from physion.analysis.read_NWB import scan_folder_for_NWBfiles
 dataset = \
     physion.analysis.read_NWB.scan_folder_for_NWBfiles(
         os.path.expanduser('~/DATA/Sally/NWB_npx_SST_2026/'),
@@ -18,6 +19,7 @@ dataset = \
 # dataset = physion.analysis.read_NWB.scan_folder_for_NWBfiles(os.path.expanduser('~/DATA/Sally/NWB_npx_SST_2026/'), for_protocol='bg-luminance', from_filenames=filenames)
 
 # %%
+from physion.analysis.read_NWB import Data
 from physion.analysis.episodes.build import EpisodeData
 modalities = ['LFP', 'spikes', 'MUA']
 for i, f in enumerate(dataset['files']):
