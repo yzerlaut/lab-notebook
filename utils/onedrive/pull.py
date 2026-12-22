@@ -25,14 +25,24 @@ How:
   - files overwritten here are kept in <local folder>/.sync-trash/<date_time>/
   - hidden folders (.sync-trash, ...) at the top level of the OneDrive folder
     are not pulled; git material and system files are skipped everywhere
+Shared folders (SHARED in common.py, folders others share with us):
+    python pull.py shared            all of them (also pulled with no target)
+    python pull.py shared/Movitz     only this one
+  - the local copy is made identical to the shared folder (rclone sync):
+    files changed or removed there are changed or removed here too, the old
+    versions are kept in the trash folder of the mirror holding the copy
+    (e.g. ~/Documents/Notebook/.sync-trash/<date_time>/Lab-Notebooks/Movitz)
+  - its hidden top-level folders (.obsidian, ...) are not pulled
+  - push.py never uploads it
 """
 
 import argparse
 import datetime
 import subprocess
 
-from common import (EXCLUDES, MIRRORS, TRASH, TIMESTAMP_FORMAT,
-                    add_common_args, check_rclone, fail, split_target)
+from common import (EXCLUDES, MIRRORS, SHARED, SHARED_EXCLUDES, TRASH,
+                    TIMESTAMP_FORMAT, add_common_args, check_rclone, fail,
+                    shared_inside, shared_remote, split_target)
 
 SCRIPT = "onedrive pull"
 
@@ -54,15 +64,25 @@ def remote_is_dir(remote, path):
 
 
 def jobs_from_targets(remote, targets):
-    """[(mirror, relative path)] for the targets (see the docstring)."""
-    jobs = []
+    """
+    [(mirror, relative path)] and [shared folder names] for the targets
+    (see the docstring).
+    """
+    jobs, shared = [], []
     if not targets:
         for mirror, (src, _) in MIRRORS.items():
             if src.is_dir():
                 jobs += [(mirror, p.name) for p in sorted(src.iterdir())
                          if p.is_dir() and not p.name.startswith(".")]
-        return jobs
+        return jobs, list(SHARED)
     for target in targets:
+        head, _, name = target.strip("/").partition("/")
+        if head == "shared":
+            if name and name not in SHARED:
+                fail(SCRIPT, f"no shared folder '{name}' "
+                             f"(known: {', '.join(SHARED) or 'none'})")
+            shared += [name] if name else list(SHARED)
+            continue
         mirror, rest = split_target(SCRIPT, target)
         if rest is None:
             jobs += [(mirror, name) for name in remote_subfolders(remote, mirror)]
@@ -72,7 +92,7 @@ def jobs_from_targets(remote, targets):
             jobs.append((mirror, rest))
         else:
             fail(SCRIPT, f"no folder {remote}:{mirror}/{rest}")
-    return jobs
+    return jobs, shared
 
 
 def pull_folder(remote, mirror, rel, stamp, dry_run):
@@ -85,7 +105,31 @@ def pull_folder(remote, mirror, rel, stamp, dry_run):
            "--create-empty-src-dirs",
            "--stats-one-line", "--stats", "0",
            "-v"]
-    for pattern in EXCLUDES:
+    for pattern in EXCLUDES + shared_inside(local / rel):
+        cmd += ["--exclude", pattern]
+    if dry_run:
+        cmd.append("--dry-run")
+    return subprocess.run(cmd).returncode == 0
+
+
+def trash_for(local, stamp):
+    """Where to keep the files a shared pull replaces or removes in `local`."""
+    for mirror_local, _ in MIRRORS.values():
+        if local.is_relative_to(mirror_local):
+            return mirror_local / TRASH / stamp / local.relative_to(mirror_local)
+    return local.parent / TRASH / stamp / local.name
+
+
+def pull_shared(remote, name, stamp, dry_run):
+    """Make the local copy of a shared folder identical to it. True on success."""
+    src, local = shared_remote(remote, name), SHARED[name][2]
+    print(f"\n=== shared '{name}': {src}  ->  {local}", flush=True)
+    cmd = ["rclone", "sync", src, str(local),
+           "--backup-dir", str(trash_for(local, stamp)),
+           "--create-empty-src-dirs",
+           "--stats-one-line", "--stats", "0",
+           "-v"]
+    for pattern in EXCLUDES + SHARED_EXCLUDES:
         cmd += ["--exclude", pattern]
     if dry_run:
         cmd.append("--dry-run")
@@ -96,24 +140,27 @@ def main():
     parser = argparse.ArgumentParser(
         description="Copy OneDrive folders here (see MIRRORS in common.py).")
     parser.add_argument("targets", nargs="*",
-                        help="what to pull: a mirrored folder (Notebook, DATA) or "
-                             "one of its subfolders (DATA/Sally); default: the "
-                             "subfolders present here")
+                        help="what to pull: a mirrored folder (Notebook, DATA), "
+                             "one of its subfolders (DATA/Sally), 'shared' or "
+                             "'shared/<name>' (SHARED in common.py); default: "
+                             "the subfolders present here and the shared folders")
     add_common_args(parser)
     args = parser.parse_args()
 
     check_rclone(SCRIPT, args.remote)
-    jobs = jobs_from_targets(args.remote, args.targets)
+    jobs, shared = jobs_from_targets(args.remote, args.targets)
     stamp = datetime.datetime.now().strftime(TIMESTAMP_FORMAT)
 
     failed = [f"{mirror}/{rel}" for mirror, rel in jobs
               if not pull_folder(args.remote, mirror, rel, stamp, args.dry_run)]
+    failed += [f"shared/{name}" for name in shared
+               if not pull_shared(args.remote, name, stamp, args.dry_run)]
 
     print()
     if failed:
         fail(SCRIPT, f"failed for {', '.join(failed)}")
     label = "dry run done" if args.dry_run else "done"
-    print(f"{SCRIPT}: {label} ({len(jobs)} folder(s))")
+    print(f"{SCRIPT}: {label} ({len(jobs) + len(shared)} folder(s))")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,15 @@ Scripts to mirror local folders on OneDrive without the OneDrive app
 
 The table is `MIRRORS` in `common.py`: add a line there to mirror another folder.
 
+Folders that others share with us are kept here as read-only copies (`SHARED` in
+`common.py`, see [Shared folders](#shared-folders)):
+
+| shared folder                          | local copy                                 |
+|----------------------------------------|--------------------------------------------|
+| `Notebook` of Movitz Lenninger         | `~/Documents/Notebook/Lab-Notebooks/Movitz` |
+| `Lab-Notebook` of Laura Gonzalez       | `~/Documents/Notebook/Lab-Notebooks/Sofia`  |
+| `Lab-Notebook` of Pan Zhang            | `~/Documents/Notebook/Lab-Notebooks/Sally`  |
+
 | script      | what it does                                                        |
 |-------------|---------------------------------------------------------------------|
 | `push.py`   | push the local folders to OneDrive                                  |
@@ -83,6 +92,31 @@ python utils/onedrive/pull.py Notebook                       # every subfolder o
   `<local folder>/.sync-trash/<date_time>/` (e.g. `~/DATA/.sync-trash/`)
 - not pulled: hidden folders at the top level of the OneDrive folder (`.sync-trash`, ...);
   git material and system files are skipped everywhere
+
+## Shared folders
+
+```
+python utils/onedrive/pull.py shared          # all the shared folders (also done by pull.py with no target)
+python utils/onedrive/pull.py shared/Movitz   # only this one
+```
+
+- the local copy is made identical to the shared folder: files changed or removed
+  there are changed or removed here too; the old versions are kept in the trash
+  folder of the mirror holding the copy (`~/Documents/Notebook/.sync-trash/<date_time>/Lab-Notebooks/Movitz`)
+- not pulled: the hidden folders at its top level (the owner's `.obsidian`
+  settings, which would make a vault inside the vault)
+- never pushed: `push.py` skips it, even inside `Notebook`
+
+Adding one: rclone cannot list "Shared with me", so get the id of the owner's
+drive from Microsoft Graph, with the rclone token (`<owner>`: their ICM email,
+`<folder>`: the shared folder's path in their OneDrive):
+```
+rclone about onedrive: > /dev/null    # refreshes the token
+TOK=$(rclone config dump | python3 -c 'import json,sys; print(json.loads(json.load(sys.stdin)["onedrive"]["token"])["access_token"])')
+curl -s -H "Authorization: Bearer $TOK" \
+  "https://graph.microsoft.com/v1.0/users/<owner>/drive/root:/<folder>?select=parentReference" | python3 -m json.tool
+```
+then add a line to `SHARED` with its `driveId`, the folder and the local copy.
 
 ## Delete
 

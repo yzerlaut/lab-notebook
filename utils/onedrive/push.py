@@ -21,6 +21,8 @@ OneDrive, without the OneDrive app:
   - hidden folders (.obsidian, .git, ...) and files at the top level of the
     local folder are not synced; git material and system files are skipped
     everywhere
+  - folders shared by others (SHARED in common.py, e.g.
+    Notebook/Lab-Notebooks/Movitz) are never pushed: pull.py copies them here
 """
 
 import argparse
@@ -28,7 +30,8 @@ import datetime
 import subprocess
 
 from common import (EXCLUDES, MIRRORS, TRASH, TIMESTAMP_FORMAT,
-                    add_common_args, check_rclone, fail, split_target)
+                    add_common_args, check_rclone, fail, shared_containing,
+                    shared_inside, split_target)
 
 SCRIPT = "onedrive push"
 
@@ -48,7 +51,11 @@ def jobs_from_targets(targets):
             fail(SCRIPT, f"no folder {src}")
         if rest is None:
             jobs += [(mirror, p) for p in sorted(src.iterdir())
-                     if p.is_dir() and not p.name.startswith(".")]
+                     if p.is_dir() and not p.name.startswith(".")
+                     and shared_containing(p) is None]
+        elif shared_containing(src / rest) is not None:
+            fail(SCRIPT, f"{src / rest} is a shared folder "
+                         f"('{shared_containing(src / rest)}'), it is only pulled")
         elif (src / rest).is_dir():
             jobs.append((mirror, src / rest))
         else:
@@ -68,7 +75,7 @@ def push_folder(remote, mirror, folder, stamp, dry_run):
            "--create-empty-src-dirs",
            "--stats-one-line", "--stats", "0",
            "-v"]
-    for pattern in EXCLUDES:
+    for pattern in EXCLUDES + shared_inside(folder):
         cmd += ["--exclude", pattern]
     if dry_run:
         cmd.append("--dry-run")

@@ -23,6 +23,26 @@ MIRRORS = {
     "DATA": (Path.home() / "DATA", "copy"),
 }
 
+# Folders shared with us by others, kept here as read-only copies (pull.py
+# only, push.py never uploads them, even when they are inside a mirror):
+#   name -> (drive id of the owner's OneDrive, folder in that drive, local folder)
+# Finding the drive id of a new one: see README.md (Shared folders).
+SHARED = {
+    "Movitz": ("b!M79XiA7iaUKIVlhLyqcgdf6rnj9Y6hFIsb8FBBCabjRmmN3B_6sHSqIqg-p2E_Sg",
+               "Notebook",
+               Path.home() / "Documents" / "Notebook" / "Lab-Notebooks" / "Movitz"),
+    "Sofia": ("b!KhMa_fdgqkmRJ10wOs78ZW0dq9S6DcZPos1DNWVUgspcPMLx5LJiS7dYMefn00bb",
+              "Lab-Notebook",
+              Path.home() / "Documents" / "Notebook" / "Lab-Notebooks" / "Sofia"),
+    "Sally": ("b!g-jNWqcxVE-J5dGfUadQS1VDex7qcyhNvWNlCpZc7vz6CWeuau_uR5bDx5gMCTi0",
+              "Lab-Notebook",
+              Path.home() / "Documents" / "Notebook" / "Lab-Notebooks" / "Sally"),
+}
+
+# also skipped in shared folders: their hidden top-level folders (the
+# owner's .obsidian settings, which would make a vault inside our vault)
+SHARED_EXCLUDES = ["/.*/**"]
+
 # skipped in both directions (git material, system files)
 EXCLUDES = [
     ".git/**", ".gitignore", ".gitmodules", ".github/**",
@@ -48,6 +68,29 @@ def check_rclone(script, remote):
     if f"{remote}:" not in remotes:
         fail(script, f"no rclone remote named '{remote}' "
                      f"(found: {' '.join(remotes) or 'none'}), run: rclone config")
+
+
+def shared_remote(remote, name):
+    """rclone path of a shared folder (the remote, pointed at the owner's drive)."""
+    drive_id, folder, _ = SHARED[name]
+    return f'{remote},drive_id="{drive_id}":{folder}'
+
+
+def shared_inside(folder):
+    """rclone --exclude patterns for the shared local folders inside `folder`."""
+    patterns = []
+    for _, _, local in SHARED.values():
+        if local.is_relative_to(folder) and local != folder:
+            patterns.append(f"/{local.relative_to(folder).as_posix()}/**")
+    return patterns
+
+
+def shared_containing(folder):
+    """Name of the shared folder that contains (or is) `folder`, else None."""
+    for name, (_, _, local) in SHARED.items():
+        if folder.is_relative_to(local):
+            return name
+    return None
 
 
 def clean_relpath(path):
