@@ -26,11 +26,9 @@ for i, f in enumerate(dataset['files']):
     data = physion.analysis.read_NWB.Data(f)
     data.build(modalities)
     for p in data.protocols:
-        ep = EpisodeData(data, quantities=['LFP'],
-                        protocol_name=p) 
+        ep = EpisodeData(data, 
+                         quantities=modalities,
+                         protocol_name=p) 
         ep.save('./temp')
 
-# %%
-# %%
-    
 # %%
