@@ -26,3 +26,10 @@ _utils_bash_load() {
 }
 _utils_bash_load
 unset -f _utils_bash_load
+
+set -o vi
+
+sleep 0.5s
+clear
+
+
