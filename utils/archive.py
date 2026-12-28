@@ -145,6 +145,58 @@ def unarchive_folder(args, test=False):
                         dirs_exist_ok=True)
 
 
+def find_archives(pattern):
+    """
+    archived entries (files or folders) whose name contains `pattern`,
+    i.e. the items of: _archives/YYYY/MM-Month/*  (oldest first)
+    """
+    matches = []
+    for year in sorted(os.listdir(ARCHIVE)):
+        ydir = os.path.join(ARCHIVE, year)
+        if not os.path.isdir(ydir):
+            continue
+        for month in sorted(os.listdir(ydir)):
+            mdir = os.path.join(ydir, month)
+            if not os.path.isdir(mdir):
+                continue
+            for entry in sorted(os.listdir(mdir)):
+                if pattern.lower() in entry.lower() and entry!='.DS_Store':
+                    matches.append(os.path.join(mdir, entry))
+    return matches
+
+
+def search_and_unarchive(args):
+
+    matches = find_archives(args.filename)
+
+    if len(matches)==0:
+        print("\n  [xx] no archive matching '%s'\n" % args.filename)
+        return
+
+    print("\n  archives matching '%s':\n" % args.filename)
+    for i, m in enumerate(matches):
+        print('    [%i] %s%s' % (i+1, os.path.relpath(m, ARCHIVE),
+                                 '/' if os.path.isdir(m) else ''))
+
+    try:
+        choice = input('\n  which one to restore? [1-%i, Enter to cancel]: '\
+                            % len(matches)).strip()
+    except (KeyboardInterrupt, EOFError):
+        print()
+        return
+    if choice=='':
+        return
+    if not choice.isdigit() or not (1<=int(choice)<=len(matches)):
+        print("  [xx] invalid choice: '%s'" % choice)
+        return
+
+    args.filename = matches[int(choice)-1]
+    if os.path.isdir(args.filename):
+        unarchive_folder(args, test=args.debug)
+    else:
+        unarchive_file(args, test=args.debug)
+
+
 def is_in_archive(path):
     archive = os.path.abspath(ARCHIVE)
     return os.path.commonpath([os.path.abspath(path), archive])==archive
@@ -160,8 +212,9 @@ if __name__=='__main__':
         uv run utils/archive.py your-script.py
         uv run utils/archive.py your-folder-of-scripts/
 
-        N.B. 
-            [de-archive] TBD
+        uv run utils/archive.py some-string
+            -> lists the archives whose name contains "some-string"
+               and asks which one to restore (in the current folder)
 
                                    """,
             formatter_class=argparse.RawTextHelpFormatter)
@@ -186,5 +239,9 @@ if __name__=='__main__':
             unarchive_file(args, test=args.debug)
         else:
             archive_file(args, test=args.debug)
+
+    else:
+        # not an existing path: search the archives for that string
+        search_and_unarchive(args)
 
 
