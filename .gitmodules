@@ -16,3 +16,6 @@
 [submodule "statemod-network"]
 	path = statemod-network
 	url = https://github.com/movitzle/statemod-network.git
+[submodule "utils/figures"]
+	path = utils/figures
+	url = https://github.com/yzerlaut/figures.git

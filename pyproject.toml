@@ -15,6 +15,7 @@ requires-python = ">=3.14"
 dependencies = [
     "gitpython>=3.2.1",
     "physion",
+    "figures",  # utils/figures: multipanel figures for journals
 ]
 
 [project.optional-dependencies]
@@ -27,6 +28,7 @@ diffusion = ["physion[diffusion]"]
 # installed by default by `uv sync` / `uv run`
 dev = [
     "ipykernel",  # VS Code Interactive Window and notebooks
+    "jupyterlab",  # `jupyter lab` from the terminal
     "pytest",
 ]
 
@@ -35,3 +37,4 @@ package = false  # the root is not a package to build/install, only an environme
 
 [tool.uv.sources]
 physion = { path = "physion", editable = true }
+figures = { path = "utils/figures", editable = true }
